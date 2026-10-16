@@ -1,0 +1,13 @@
+# State
+*.tfstate
+*.tfstate.*
+
+# Provider plugins and cached modules
+.terraform/
+
+# Local variable files (may contain secrets)
+*.tfvars
+*.tfvars.json
+
+# Debug output
+crash.log

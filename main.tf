@@ -4,20 +4,20 @@ provider "aws" {
 
 data "aws_caller_identity" "current" {}
 
-module "vpc" {
-  source = "terraform-aws-modules/vpc/aws"
-  version = "~> 6.0"
+# module "vpc" {
+#   source = "terraform-aws-modules/vpc/aws"
+#   version = "~> 6.0"
 
-  name = "example-vpc"
-  cidr = "172.16.0.0/16"
+#   name = "example-vpc"
+#   cidr = "172.16.0.0/16"
 
-  azs = [ "ap-southeast-1a", "ap-southeast-1b" ]
-  private_subnets = ["172.16.1.0/24", "172.16.2.0/24"]
-  public_subnets = ["172.16.3.0/24"]
+#   azs = [ "ap-southeast-1a", "ap-southeast-1b" ]
+#   private_subnets = ["172.16.1.0/24", "172.16.2.0/24"]
+#   public_subnets = ["172.16.3.0/24"]
 
-  enable_dns_hostnames = true
+#   enable_dns_hostnames = true
 
-}
+# }
 
 # data "aws_ami" "ubuntu" {
 #   most_recent = true

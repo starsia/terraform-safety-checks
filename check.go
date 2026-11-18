@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"flag"
 	"fmt"
 	"os"
 	"slices"
@@ -44,8 +45,10 @@ func ruleNoDestroyDatabase(rc ResourceChange) *Finding {
 	if slices.Contains(
 		rc.Change.Actions, "delete") &&
 		slices.Contains(DatabaseTypes, rc.Type) {
-			fmt.Println("err")
-			return &Finding{rc.Address, "No Destroy DB", "High"}
+			return &Finding{
+				Address: rc.Address,
+				Rule: "No Destroy DB",
+				Severity: "High"}
 	}
 	return nil
 }
@@ -60,8 +63,13 @@ var rules = []Rule{
 }
 
 func main() {
+	// catch wrong flags early
+	force := flag.Bool("f", false, "force through despite findings")
+	flag.Parse()
+
 	var plan Plan
 	var data, err = os.ReadFile("./plan.json")
+
 	if err != nil {
 		fmt.Printf("Read file failed: %s\n", err)
 		os.Exit(1)
@@ -86,5 +94,11 @@ func main() {
 	fmt.Println(findings)
 	if len(findings) == 0 {
 		fmt.Println("No significant delete actions deleted, including databases and stateful resources")
+		os.Exit(0)
 	}
+	if !*force {
+		os.Exit(1)
+	}
+	os.Exit(0)
+
 }

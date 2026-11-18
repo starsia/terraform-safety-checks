@@ -38,6 +38,27 @@ type Finding struct {
 	Address, Rule, Severity string
 }
 
+type Rule func(ResourceChange) *Finding
+
+func ruleNoDestroyDatabase(rc ResourceChange) *Finding {
+	if slices.Contains(
+		rc.Change.Actions, "delete") &&
+		slices.Contains(DatabaseTypes, rc.Type) {
+			fmt.Println("err")
+			return &Finding{rc.Address, "No Destroy DB", "High"}
+	}
+	return nil
+}
+
+func ruleWarnOnReplace(rc ResourceChange) *Finding {
+	return nil
+}
+
+var rules = []Rule{
+	ruleNoDestroyDatabase,
+	ruleWarnOnReplace,
+}
+
 func main() {
 	var plan Plan
 	var data, err = os.ReadFile("./plan.json")
@@ -51,12 +72,19 @@ func main() {
 		os.Exit(1)
 	}
 
+	var findings []Finding
+
 	fmt.Println("hello")
-	for i := 0; i < len(plan.ResourceChanges); i++ {
-		if slices.Contains(
-			plan.ResourceChanges[i].Change.Actions, "delete") &&
-			slices.Contains(DatabaseTypes, plan.ResourceChanges[i].Type) {
-			fmt.Println(plan.ResourceChanges[i])
+	for _, rc := range plan.ResourceChanges {
+		for _, rule := range rules {
+			if finding := rule(rc); finding != nil {
+				findings = append(findings, *finding)
+			}
 		}
+	}
+
+	fmt.Println(findings)
+	if len(findings) == 0 {
+		fmt.Println("No significant delete actions deleted, including databases and stateful resources")
 	}
 }

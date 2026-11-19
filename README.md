@@ -37,15 +37,62 @@ out to `terraform plan` and `terraform show -json` for you, see
 ## Usage
 
 ```bash
-# Run checks against a plan already converted to JSON
+# Check ./plan.json in the current directory
 go run check.go
 
+# Check several directories (each containing a plan.json) concurrently
+go run check.go testdata/*
+
 # Override a failing check (CI/local escape hatch)
-go run check.go -f
+go run check.go -f testdata/*
 ```
 
+| Flag     | Default | Meaning |
+|----------|---------|---------|
+| `-f`     | `false` | exit `0` even if findings were reported |
+| `-mode`  | `chan`  | `seq` (one at a time), `chan` (goroutines + channel), or `mutex` (goroutines + mutex-guarded slice) |
+| `-delay` | `1s`    | simulated `terraform plan` time per directory (stand-in until the tool shells out to real Terraform) |
+
 Exit code reflects the result — nonzero means "a rule fired and no
-override was given," which is what you'd gate a CI step on.
+override was given" (or a directory couldn't be read/parsed), which is
+what you'd gate a CI step on.
+
+### Dummy fixtures
+
+`testdata/` holds four fake Terraform "layers" with hand-written
+`plan.json` files, so the tool can be exercised without creating real
+(and expensive) infrastructure:
+
+| Directory           | Planned change                         | Expected |
+|---------------------|----------------------------------------|----------|
+| `testdata/database` | delete an `aws_db_instance`            | flagged  |
+| `testdata/cache`    | replace (delete + create) an ElastiCache replication group | flagged  |
+| `testdata/network`  | delete a VPC and subnet                | ok       |
+| `testdata/app`      | create an EC2 instance, no-op S3 bucket | ok       |
+
+### Sequential vs. concurrent timing
+
+With the default 1s simulated delay per directory, against the four
+fixtures:
+
+| Mode    | Time for 4 dirs |
+|---------|-----------------|
+| `seq`   | ~4.0s           |
+| `chan`  | ~1.0s           |
+| `mutex` | ~1.0s           |
+
+Sequential time is the *sum* of every directory's wait; concurrent time
+is roughly the *slowest single* directory, because all the waits overlap.
+
+```bash
+go run check.go -mode=seq testdata/*
+```
+```bash
+go run check.go -mode=chan testdata/*
+```
+```bash
+go run check.go -mode=mutex testdata/*
+```
 
 ## What it does
 
@@ -96,12 +143,12 @@ checking multiple directories at once:
    a single shell string — Go's `exec` package talks to the OS process
    API directly, bypassing the shell entirely, which avoids
    shell-injection risk and ambiguous quoting.
-2. **Check multiple directories concurrently.** Each directory (e.g.
-   each Terraform "layer" in a layered, S3-backend setup) is an
-   independent unit of work — one goroutine per directory, synchronized
-   with a `sync.WaitGroup`. Results come back either over a channel or
-   into a slice guarded by a `sync.Mutex`; both are implemented to
-   compare the two patterns directly.
+2. **Check multiple directories concurrently.** *(Done — see Usage.)*
+   Each directory (e.g. each Terraform "layer" in a layered, S3-backend
+   setup) is an independent unit of work — one goroutine per directory,
+   synchronized with a `sync.WaitGroup`. Results come back either over a
+   channel or into a slice guarded by a `sync.Mutex`; both are
+   implemented (`-mode=chan` / `-mode=mutex`) to compare the patterns.
 3. **Timeouts and cancellation.** Each directory's check gets its own
    `context.WithTimeout`, and the whole run responds to Ctrl+C via
    `signal.NotifyContext`, so a hung or slow `terraform plan` in one
@@ -138,6 +185,19 @@ checking multiple directories at once:
   so running many of them at once doesn't require many cores; it mainly
   cuts wall-clock time (and, on a billed-by-the-minute CI runner, cost)
   by overlapping all that waiting instead of doing it sequentially.
+- **Channel vs. mutex for collecting results.** The channel version
+  shares no memory between goroutines — workers only send values — which
+  is the idiomatic Go approach and lets results be handled as they
+  arrive. The mutex version is simpler when all you need is one list at
+  the end, which is all this tool needs. Both perform the same here,
+  because the work is waiting on I/O, not contending for the lock.
+- **Why the result channel is buffered** (`make(chan Result, len(dirs))`):
+  the main goroutine calls `wg.Wait()` before reading from the channel.
+  If the channel were unbuffered, every worker would block on its send,
+  never reach `wg.Done()`, and the program would deadlock.
+- **Results arrive in nondeterministic order** in the concurrent modes,
+  since goroutines finish whenever they finish. Sorting by directory
+  before printing would make output stable if that mattered.
 - **Goroutines over OS threads for the per-directory fan-out**: an OS
   thread's default stack is on the order of 1–8MB depending on the
   platform; a goroutine starts at about 2KB and grows as needed. For

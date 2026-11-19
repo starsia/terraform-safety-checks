@@ -1,0 +1,4 @@
+{"resource_changes": [
+  {"address": "module.vpc.aws_vpc.this[0]", "type": "aws_vpc", "change": {"actions": ["delete"]}},
+  {"address": "module.vpc.aws_subnet.public[0]", "type": "aws_subnet", "change": {"actions": ["delete"]}}
+]}

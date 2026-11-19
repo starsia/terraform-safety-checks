@@ -1,0 +1,4 @@
+{"resource_changes": [
+  {"address": "aws_db_instance.orders", "type": "aws_db_instance", "change": {"actions": ["delete"]}},
+  {"address": "aws_db_parameter_group.orders", "type": "aws_db_parameter_group", "change": {"actions": ["update"]}}
+]}

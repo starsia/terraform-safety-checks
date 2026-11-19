@@ -1,0 +1,3 @@
+{"resource_changes": [
+  {"address": "aws_elasticache_replication_group.sessions", "type": "aws_elasticache_replication_group", "change": {"actions": ["delete", "create"]}}
+]}

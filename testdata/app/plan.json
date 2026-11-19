@@ -1,0 +1,4 @@
+{"resource_changes": [
+  {"address": "aws_instance.web", "type": "aws_instance", "change": {"actions": ["create"]}},
+  {"address": "aws_s3_bucket.assets", "type": "aws_s3_bucket", "change": {"actions": ["no-op"]}}
+]}

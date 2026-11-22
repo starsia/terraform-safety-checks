@@ -216,3 +216,9 @@ checking multiple directories at once:
 - `go vet` is run as a basic correctness lint before considering a
   rule or the CLI flow "done."
 -->
+
+# TBA
+- Allow cancellation using context as time.Sleep() may block.
+- Put a limit using semaphores.
+- Make main thinner
+- Sort results by dir before printing to make output stable.
